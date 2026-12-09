@@ -4,11 +4,18 @@ import { MarkdownArticle } from "../../../components/MarkdownArticle";
 import { SafeImage } from "../../../components/SafeImage";
 import { SiteShell } from "../../../components/SiteShell";
 import { markdownBlocks } from "../../../lib/content-render";
-import { findPublicInspirationView } from "../../../lib/inspiration-content";
+import { findPublicInspirationView, readPublicInspirationViews } from "../../../lib/inspiration-content";
 import { inspirationStyleName } from "../../../lib/inspiration-content";
 import { articleJsonLd, jsonLd, pageMetadata } from "../../../lib/seo";
 
 export const dynamic = "force-dynamic";
+
+const relatedStyleGroups = [
+  ["minimalist-elegance", "japandi", "scandinavian-clean"],
+  ["spa-greenery", "coastal-calm", "boho-earth-tones"],
+  ["modern-marble", "brass-terrazzo", "vintage-eclectic"],
+  ["industrial-loft", "dark-moody", "warm-editorial"]
+];
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -28,8 +35,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function InspirationDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const style = await findPublicInspirationView(slug);
+  const boards = await readPublicInspirationViews();
+  const style = boards.find((board) => board.slug === slug);
   if (!style) return notFound();
+  const group = relatedStyleGroups.find((slugs) => slugs.includes(style.style));
+  const relatedBoards = boards.filter((board) =>
+    board.slug !== slug && board.metadata.indexable && group?.includes(board.slug)
+  );
   const bodyBlocks = markdownBlocks(style.body);
   const contentBlocks = bodyBlocks[0]?.type === "h1" ? bodyBlocks.slice(1) : bodyBlocks;
   const structuredEntry = style.source === "managed" ? articleJsonLd({
@@ -125,6 +137,17 @@ export default async function InspirationDetailPage({ params }: { params: Promis
             </section>
           </>
         ) : null}
+
+        {relatedBoards.length > 0 && (
+          <nav aria-label="Related bathroom styles">
+            <h2>Related bathroom styles</h2>
+            <ul>
+              {relatedBoards.map((board) => (
+                <li key={board.slug}><Link href={`/inspiration/${board.slug}`}>{board.name}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
         <section className="inspiration-detail-cta" data-reveal>
           <p>Love this look? Get a personalized plan to recreate it on your budget.</p>
